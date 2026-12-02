@@ -1,0 +1,24 @@
+# Render Blueprint — 무료 웹 서비스 (Docker). DB 는 Neon 등 외부 PostgreSQL 사용.
+services:
+  - type: web
+    name: daeryuk-repair
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    healthCheckPath: /login
+    envVars:
+      - key: DATABASE_URL
+        sync: false # Neon 연결 주소를 직접 붙여넣기 (sslmode=require 포함)
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: KAKAO_REST_API_KEY
+        sync: false
+      - key: KAKAO_CLIENT_SECRET
+        sync: false
+      - key: DEV_LOGIN
+        value: "false"
+      - key: PHOTO_MAX_PX
+        value: "2560"
+      - key: MAX_PHOTO_MB
+        value: "20"

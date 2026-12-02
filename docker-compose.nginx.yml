@@ -1,0 +1,7 @@
+# 이미 Nginx 가 80/443 을 쓰는 서버(다른 사이트와 함께)용.
+# 앱은 127.0.0.1:3001 에서만 열리고, 바깥 접속은 Nginx 가 넘겨줍니다.
+# 사용: docker compose -f docker-compose.yml -f docker-compose.nginx.yml up -d --build
+services:
+  app:
+    ports: !override
+      - "127.0.0.1:${APP_PORT:-3001}:3000"

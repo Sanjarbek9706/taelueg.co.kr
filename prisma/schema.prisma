@@ -1,0 +1,160 @@
+// 대륙기계 중고 장비 수리관리 — 데이터베이스 구조
+// PostgreSQL. 사진 원본과 썸네일도 이 DB(bytea)에 저장합니다.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  TECH   // 수리 기사
+  OFFICE // 사무실 (승인 권한)
+}
+
+enum Ownership {
+  CENTER   // 센터 장비
+  CUSTOMER // 고객 장비
+}
+
+enum MachineStatus {
+  RECEIVED          // 입고
+  INSPECTING        // 점검
+  AWAITING_APPROVAL // 승인대기
+  REPAIRING         // 수리중
+  DONE              // 완료
+}
+
+enum PhotoStage {
+  BEFORE // 수리 전
+  DURING // 수리 중
+  AFTER  // 수리 후
+}
+
+model User {
+  id        String   @id @default(cuid())
+  kakaoId   String?  @unique
+  name      String
+  phone     String?
+  position  String? // 직책: 수리 기사, 수리 팀장, 사무실, 대표, 기타(직접 입력)
+  role      Role     @default(TECH)
+  approved  Boolean  @default(false) // 사무실이 승인해야 사용 가능
+  avatarUrl String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  machinesCreated Machine[]           @relation("MachineCreatedBy")
+  assignments     MachineTechnician[]
+  photos          Photo[]
+  itemsReplaced   RepairItem[]        @relation("ItemReplacedBy")
+  statusChanges   StatusHistory[]
+  notices         Notice[]
+}
+
+model Machine {
+  id         String        @id @default(cuid())
+  model      String // 140P, 200P, 18TRC, 21TRC-HS ...
+  number     String // 장비 번호
+  origin     String // 영천본소, 세종, 광주 ...
+  ownership  Ownership     @default(CENTER)
+  ownerName  String?
+  ownerPhone String?
+  arrivedAt  DateTime      @db.Date
+  status     MachineStatus @default(RECEIVED)
+  note       String?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  createdById String?
+  createdBy   User?   @relation("MachineCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  technicians MachineTechnician[]
+  items       RepairItem[]
+  photos      Photo[]
+  history     StatusHistory[]
+
+  @@index([status])
+  @@index([arrivedAt])
+}
+
+// 한 장비를 여러 기사가 함께 수리
+model MachineTechnician {
+  machineId String
+  userId    String
+  addedAt   DateTime @default(now())
+  machine   Machine  @relation(fields: [machineId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([machineId, userId])
+}
+
+model RepairItem {
+  id         String    @id @default(cuid())
+  machineId  String
+  partName   String // 베어링, 칼날, 회전칼 ...
+  quantity   String    @default("1EA")
+  spec       String? // UC207 ...
+  replaced   Boolean   @default(false) // 교체완료
+  replacedAt DateTime?
+  sortOrder  Int       @default(0)
+  createdAt  DateTime  @default(now())
+
+  replacedById String?
+  replacedBy   User?   @relation("ItemReplacedBy", fields: [replacedById], references: [id], onDelete: SetNull)
+  machine      Machine @relation(fields: [machineId], references: [id], onDelete: Cascade)
+
+  @@index([machineId])
+}
+
+model Photo {
+  id           String     @id @default(cuid())
+  machineId    String
+  stage        PhotoStage
+  uploadedById String
+  memo         String?
+  mimeType     String
+  fileName     String?
+  sizeBytes    Int
+  width        Int?
+  height       Int?
+  data         Bytes // 원본
+  thumb        Bytes // 썸네일 (webp, 긴 변 480px)
+  createdAt    DateTime   @default(now())
+
+  machine    Machine @relation(fields: [machineId], references: [id], onDelete: Cascade)
+  uploadedBy User    @relation(fields: [uploadedById], references: [id])
+
+  @@index([machineId, stage])
+}
+
+model StatusHistory {
+  id          String        @id @default(cuid())
+  machineId   String
+  from        MachineStatus?
+  to          MachineStatus
+  changedById String?
+  createdAt   DateTime      @default(now())
+
+  machine   Machine @relation(fields: [machineId], references: [id], onDelete: Cascade)
+  changedBy User?   @relation(fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([machineId])
+}
+
+// 알림 기록. 카카오 알림톡 연동 전까지는 앱 안에서 확인합니다.
+model Notice {
+  id        String    @id @default(cuid())
+  userId    String
+  message   String
+  link      String?
+  sentKakao Boolean   @default(false)
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}

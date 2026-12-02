@@ -1,0 +1,21 @@
+# 운영 서버용: HTTPS(Caddy) 추가. 사용: docker compose -f docker-compose.yml -f docker-compose.caddy.yml up -d --build
+services:
+  app:
+    ports: !reset []
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+
+volumes:
+  caddy_data:
+  caddy_config:

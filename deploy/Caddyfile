@@ -1,0 +1,8 @@
+# HTTPS 자동 발급 (Let's Encrypt). DOMAIN 은 .env 에서 가져옵니다.
+{$DOMAIN} {
+	encode gzip
+	request_body {
+		max_size 100MB
+	}
+	reverse_proxy app:3000
+}

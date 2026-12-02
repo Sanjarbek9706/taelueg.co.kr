@@ -42,7 +42,20 @@ npm run db:seed               # (선택) 예시 데이터
 npm run dev                   # http://localhost:3000
 ```
 
-## 서버에 배포
+## 서버에 배포 (자동 스크립트)
+
+Oracle Cloud 등 Ubuntu 서버에서 한 번에 설치합니다 (Docker, 방화벽, HTTPS, 매일 DB 백업):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Sanjarbek9706/taelueg.co.kr/main/deploy/cloud-init.sh | sudo bash
+```
+
+- 도메인이 없으면 `서버IP.sslip.io` 주소로 HTTPS 가 자동 설정됩니다 (예: `https://152-70-1-2.sslip.io`).
+- 카카오 키 넣기: `sudo bash /opt/daeryuk/deploy/set-kakao-key.sh`
+- 새 버전 반영: `sudo bash /opt/daeryuk/deploy/update.sh`
+- Oracle 콘솔의 VCN 보안 목록(Security List)에서 80, 443 포트 인바운드를 열어야 합니다.
+
+## 서버에 배포 (직접)
 
 1. 서버(우분투 등)에 Docker 설치
 2. `git clone` 후 `cp .env.example .env`, 값 채우기:

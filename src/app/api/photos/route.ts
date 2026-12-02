@@ -27,9 +27,23 @@ export async function POST(req: NextRequest) {
   for (const file of files) {
     if (!file.type.startsWith("image/")) return NextResponse.json({ error: `${file.name}: 이미지 파일이 아닙니다` }, { status: 400 });
     if (file.size > maxBytes) return NextResponse.json({ error: `${file.name}: 파일이 너무 큽니다` }, { status: 413 });
-    const buf = Buffer.from(await file.arrayBuffer());
+    let buf: Buffer = Buffer.from(await file.arrayBuffer());
+    let mimeType = file.type;
     let width: number | undefined, height: number | undefined, thumb: Buffer;
     try {
+      // PHOTO_MAX_PX > 0 이면 원본을 그 크기(긴 변)로 줄여 JPEG 로 저장 → DB 용량 절약. 0 이면 원본 그대로.
+      const maxPx = Number(process.env.PHOTO_MAX_PX ?? 2560);
+      if (maxPx > 0) {
+        const out = await sharp(buf, { failOn: "none" })
+          .rotate()
+          .resize(maxPx, maxPx, { fit: "inside", withoutEnlargement: true })
+          .jpeg({ quality: 82, mozjpeg: true })
+          .toBuffer({ resolveWithObject: true });
+        if (out.data.length < buf.length) {
+          buf = out.data;
+          mimeType = "image/jpeg";
+        }
+      }
       const img = sharp(buf, { failOn: "none" }).rotate();
       const meta = await img.metadata();
       const swap = (meta.orientation ?? 1) >= 5;
@@ -45,7 +59,7 @@ export async function POST(req: NextRequest) {
         stage,
         memo,
         uploadedById: me.id,
-        mimeType: file.type,
+        mimeType,
         fileName: file.name || null,
         sizeBytes: buf.length,
         width,
